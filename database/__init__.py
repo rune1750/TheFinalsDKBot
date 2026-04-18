@@ -73,6 +73,38 @@ class DatabaseManager:
             result = await cursor.fetchone()
             return result[0] if result is not None else 0
 
+    async def link_account(self, user_id: int, server_id: int, ingame_name: str) -> None:
+        await self.connection.execute(
+            "INSERT OR REPLACE INTO linked_accounts(user_id, server_id, ingame_name) VALUES (?, ?, ?)",
+            (user_id, server_id, ingame_name),
+        )
+        await self.connection.commit()
+
+    async def unlink_account(self, user_id: int, server_id: int) -> bool:
+        cursor = await self.connection.execute(
+            "DELETE FROM linked_accounts WHERE user_id=? AND server_id=?",
+            (user_id, server_id),
+        )
+        await self.connection.commit()
+        return cursor.rowcount > 0
+
+    async def get_linked_account(self, user_id: int, server_id: int) -> str | None:
+        rows = await self.connection.execute(
+            "SELECT ingame_name FROM linked_accounts WHERE user_id=? AND server_id=?",
+            (user_id, server_id),
+        )
+        async with rows as cursor:
+            result = await cursor.fetchone()
+            return result[0] if result else None
+
+    async def get_all_linked_accounts(self, server_id: int) -> list:
+        rows = await self.connection.execute(
+            "SELECT user_id, ingame_name FROM linked_accounts WHERE server_id=?",
+            (server_id,),
+        )
+        async with rows as cursor:
+            return await cursor.fetchall()
+
     async def get_warnings(self, user_id: int, server_id: int) -> list:
         """
         This function will get all the warnings of a user.
